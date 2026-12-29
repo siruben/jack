@@ -359,7 +359,7 @@ function card(m,showBrand){
  const bn=showBrand?(brandOf(m.brand)?.name||"")+" · ":"";
  return `<div class="mc" role="button" tabindex="0" data-id="${m.id}">
   <div class="ph" style="${m.img?`background-image:url(${url(m.img)})`:""}">${m.img?"":ic("mach")}</div>
-  ${m.pdf?'<span class="pdfb">PDF</span>':""}
+  ${(m.pdf||(m.docs&&m.docs.length))?'<span class="pdfb">PDF</span>':""}
   <button class="star ${m.fav?"on":""}" data-fav="${m.id}" aria-label="Favorita">${ic("star")}</button>
   <div class="tx"><b>${esc(m.model)}</b><small>${esc(bn+m.type)}</small>${first?`<em>🪡 ${esc(first)}</em>`:((m.notes||"").trim()?`<em>${esc((m.notes||"").trim().split("\n")[0])}</em>`:"")}</div></div>`}
 const emptyBox=msg=>`<div class="empty" style="grid-column:1/-1">${ic("mach")}<p>${msg}</p></div>`;
@@ -373,7 +373,7 @@ function renderHub(){
  $("#tiles").innerHTML=brands.map(b=>{const n=machines.filter(m=>m.brand===b.id).length,l=blogo(b);
   return `<button class="bt" data-brand="${esc(b.id)}" style="--c:${esc(b.color)}"><div class="lg">${l?`<img src="${esc(l)}" alt="">`:`<span>${esc((b.name||"?")[0].toUpperCase())}</span>`}</div><b>${esc(b.name)}</b><small>${plural(n,"máquina","máquinas")}</small></button>`}).join("")
   +`<button class="bt add" data-addbrand>${ic("plus")}<small>Adicionar marca</small></button>`;
- if(t){const list=machines.filter(m=>(m.model+" "+m.type+" "+(brandOf(m.brand)?.name||"")+" "+(m.needle||"")+" "+(m.notes||"")).toLowerCase().includes(t)).sort(srt);
+ if(t){const list=machines.filter(m=>(m.model+" "+m.type+" "+(brandOf(m.brand)?.name||"")+" "+(m.needle||"")+" "+(m.tune||"")+" "+(m.notes||"")).toLowerCase().includes(t)).sort(srt);
   $("#gridAll").innerHTML=list.length?list.map(m=>card(m,true)).join(""):emptyBox("Nada encontrado.")}
 }
 $("#qAll").oninput=renderHub;
@@ -387,7 +387,7 @@ function renderBrand(){
  const types=["Todas",...new Set(mine.map(m=>m.type))];if(!types.includes(filter))filter="Todas";
  $("#chips").innerHTML=types.map(t=>`<button class="chip ${t===filter?"on":""}" data-chip="${esc(t)}">${esc(t)}</button>`).join("");
  const t=$("#q").value.toLowerCase().trim();
- const list=mine.filter(m=>(filter==="Todas"||m.type===filter)&&(m.model+" "+m.type+" "+(m.needle||"")+" "+(m.notes||"")).toLowerCase().includes(t)).sort(srt);
+ const list=mine.filter(m=>(filter==="Todas"||m.type===filter)&&(m.model+" "+m.type+" "+(m.needle||"")+" "+(m.tune||"")+" "+(m.notes||"")).toLowerCase().includes(t)).sort(srt);
  $("#grid").innerHTML=list.length?list.map(m=>card(m)).join(""):emptyBox(mine.length?"Nada encontrado.":"Ainda não há máquinas nesta marca. Toca em + para adicionar a primeira.");
 }
 $("#q").oninput=renderBrand;
@@ -427,7 +427,8 @@ function drawDetail(){
  $("#dFav").classList.toggle("on",!!m.fav);
  const first=(m.needle||"").split("\n").find(x=>x.trim());
  $("#dMeta").innerHTML=`<span class="tag">${esc(brandOf(m.brand)?.name||"")}</span><span class="tag">${esc(m.type)}</span>${first?`<span class="tag p">🪡 ${esc(first)}</span>`:""}`;
- $("#dPdf").innerHTML=m.pdf?`<button class="btn big" id="bPdf">${ic("book")} Abrir manual (PDF)</button>`:`<button class="btn ghost big" id="bNoPdf">${ic("book")} Anexar manual PDF</button>`;
+ const docs=(m.docs||[]).map(d=>`<a class="btn ghost big" style="text-decoration:none;margin-top:8px" href="${esc(d.url)}" target="_blank" rel="noopener">${ic("book")} ${esc(d.label)} ↗</a>`).join("");
+ $("#dPdf").innerHTML=(m.pdf?`<button class="btn big" id="bPdf">${ic("book")} Abrir manual (PDF)</button>`:"")+docs+((!m.pdf&&!docs)?`<button class="btn ghost big" id="bNoPdf">${ic("book")} Anexar manual PDF</button>`:"");
  const b=$("#bPdf");if(b)b.onclick=()=>{const u=url(m.pdf);$("#vTitle").textContent=m.model;$("#vFrame").src=u;$("#vOpen").href=u;openSheet("#viewer")};
  const n=$("#bNoPdf");if(n)n.onclick=()=>openForm(m);
  $$(".seg button").forEach(x=>x.setAttribute("aria-selected",x.dataset.s===seg));
@@ -521,19 +522,380 @@ const BRANDS0=[JACK,
  {id:"pegasus",name:"Pegasus",color:"#f03a3f",src:"brands/pegasus.png"},
  {id:"juki",name:"Juki",color:"#0a86d6",src:"brands/juki.png"},
  {id:"bruce",name:"Bruce",color:"#e8434a",src:"brands/bruce.png"}];
-const SRC="Fonte: Welttec (lâmina técnica). Confirmar no manual.";
 const SEED=[
- {id:"s-f5-f6",model:"Jack F5 / F6",type:"Ponto corrido",notes:"Modelos mecânicos de entrada com motor direct-drive integrado e controlo de velocidade."},
- {id:"s-a2s-a2b",model:"Jack A2S / A2B",type:"Ponto corrido",notes:"Máquinas eletrónicas básicas com corte de linha automático."},
- {id:"s-a4f-a4e",model:"Jack A4F / A4E",type:"Ponto corrido",needle:"A4F: DB×1, nº 11 a 18",notes:"Modelos eletrónicos intermédios com corte de linha, retrocesso automático e cárter fechado.\nVelocidade de trabalho: 5.000 rpm.\nA4E: agulha por confirmar (a lâmina técnica é ambígua).\n"+SRC},
- {id:"s-a5e",model:"Jack A5E / A5E-A",type:"Ponto corrido",needle:"DB×1, nº 11 a 18",notes:"Máquinas eletrónicas com chip de inteligência artificial que adapta o ponto a tecidos leves ou pesados.\nVelocidade de trabalho: 5.000 rpm.\n"+SRC},
- {id:"s-a7",model:"Jack A7",type:"Ponto corrido",notes:"Modelo topo de gama com transporte digital inteligente e cárter blindado anti-manchas.\nVelocidade de trabalho: 5.000 rpm.\nFonte: Welttec."},
- {id:"s-h2-h5-h6",model:"Jack H2 / H5 / H6",type:"Ponto corrido",needle:"H5: DP×17, nº 20 a 23",notes:"Modelos de duplo/triplo arraste para materiais pesados (peles, estofos e lonas).\nVelocidade de trabalho (H5): 2.000 rpm.\n"+SRC},
- {id:"s-e4s",model:"Jack E4S",type:"Corta-e-cose",needle:"DC×27, nº 9, 11, 14 ou 19 (conforme a versão)",notes:"Modelo mecânico de entrada com ajuste manual para tecidos leves, médios ou pesados.\nVelocidade de trabalho: 6.500 rpm.\n"+SRC},
- {id:"s-c2",model:"Jack C2",type:"Corta-e-cose",notes:"Máquina eletrónica básica com levantamento de calcador automático e corte de linha."},
- {id:"s-c4",model:"Jack C4",type:"Corta-e-cose",notes:"Modelo eletrónico com sensores automáticos, corte por sucção e modos manual/semi-automático/automático."},
- {id:"s-c5s-c6",model:"Jack C5S / C6",type:"Corta-e-cose",notes:"Modelos de alta velocidade com controlo digital da altura do calcador e sistema anti-quebra de agulhas."},
- {id:"s-c7",model:"Jack C7",type:"Corta-e-cose",notes:"Série premium de alta velocidade (até 8000 rpm) com guia de alimentação motorizado para elásticos.\nVelocidade segundo a Welttec: até 7.000 rpm.\nFonte: Welttec."}
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de operação (EN) — ManualsLib",
+    "url": "https://www.manualslib.com/manual/3115542/Jack-F5.html"
+   },
+   {
+    "kind": "manual",
+    "label": "Manual da caixa de controlo (EN)",
+    "url": "https://www.jacksew.com/content/docs/jack/JK-F5/Jack%20F5%20User%20Manual.pdf"
+   }
+  ],
+  "id": "s-f5",
+  "model": "Jack F5",
+  "needle": "DB×1 n.º 11 a 18\nManual de operação: DB×1 n.º 9 a 18 (n.º 14 de origem)\nVersões para materiais médios/pesados: DP×5 n.º 20 a 23",
+  "notes": "Ponto corrido de 1 agulha com motor direct-drive integrado e controlo de velocidade.\nVelocidade máxima de 5.000 pontos/min segundo o distribuidor; no manual da caixa, o parâmetro de velocidade vai até 5.000 rpm, com 4.000 rpm por defeito.\nLubrificação automática com cárter, posicionamento da agulha em cima/baixo e luz LED.",
+  "tune": "Altura da barra: com a barra da agulha no ponto mais baixo, ajustar até se ver cerca de metade do olho da agulha junto ao bordo do gancho interior; apertar.\nRodar até a ponta do gancho ficar 1 a 1,5 mm acima do olho da agulha, alinhada com o centro da agulha.\nFolga lateral entre gancho e agulha de cerca de 0,05 mm; folga a mais associa-se a pontos falhados.\nÓleo acima da marca LOW; trocar ao fim do 1.º mês numa máquina nova e depois de 6 em 6 meses.\nTensão, altura do calcador e lubrificação detalhada: por confirmar no manual mecânico completo.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de uso e manutenção (IT)",
+    "url": "https://test.jolici.com/cdn/shop/files/Jack_F6_Manuale_uso_ITALIANO.pdf?v=5711523005059102245"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo (EN)",
+    "url": "https://files.alborj.com/catalogues/jack/jack-f6-catalogue.pdf"
+   }
+  ],
+  "id": "s-f6",
+  "model": "Jack F6",
+  "needle": "DB×1 n.º 11 a 18\nF6-H-7 e F6-HL-7 (pesadas): DP×5 n.º 18 a 21",
+  "notes": "Ponto corrido de 1 agulha direct-drive, versão de poupança de energia.\nVelocidade máxima de 5.000 pontos/min na F6; 3.500 pontos/min nas versões pesadas H-7/HL-7.\nPonto até 5 mm na versão normal; levantamento do calcador de 1 a 13 mm segundo o catálogo.",
+  "tune": "Óleo New Defrix n.º 10 até à marca HIGH; atestar quando baixar da marca LOW e confirmar salpicos na janelinha.\nTrocar o óleo da máquina nova ao fim de 1 mês e depois de 6 em 6 meses.\nCalcador pela joelheira: levantamento normal 10 mm, até 13 mm no parafuso de regulação; acima de 10 mm confirmar que a barra da agulha, em baixo, não toca no calcador.\nFasatura: levar a barra da agulha ao ponto morto inferior pelo volante e desapertar o parafuso de fixação.\nAltura da barra: subir a barra até se ver o olho da agulha a meia altura junto ao bordo interior do gancho, rodar o parafuso na ranhura da tampa da agulha e reapertar a fixação.\nPosição do gancho: ponta 1 a 1,5 mm acima do olho da agulha e a 0,05 mm da agulha, alinhada com o centro dela; apertar os parafusos do gancho.\nFolga a menos desgasta a ponta do gancho; folga a mais faz saltar pontos. Agulha e gancho de substituição só originais, senão refasar.\nTensão da linha da agulha na porca: apertar aumenta, desapertar diminui. Tensão da bobina no parafuso da caixa: apertar aumenta, desapertar diminui.\nPedal: pressão da frente pela posição da mola (esquerda menos, direita mais); pressão de trás no parafuso (apertar mais, desapertar menos); curso maior com a biela no furo da direita; inclinação pelo comprimento da biela.\nMola tira-linhas: curso e pressão sobem rodando o pino do grupo de tensão no sentido dos ponteiros do relógio e descem ao contrário (desapertar antes os parafusos de fixação).",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual da caixa de controlo QIXING A2/A2S (ES) — Scribd",
+    "url": "https://www.scribd.com/document/965156574/El-manual-del-libro-de-la-caja-de-control-electrico"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo (EN)",
+    "url": "http://5.imimg.com/data5/SELLER/Doc/2022/12/OS/TA/MK/163666186/jack-single-needle-lockstitch-sewing-machine.pdf"
+   }
+  ],
+  "id": "s-a2s",
+  "model": "Jack A2S",
+  "needle": "DB×1 n.º 11 a 18\nVersões CHZ e 4CHZ (pesadas): DP×5 n.º 18 a 21",
+  "notes": "Ponto corrido computorizado de alta velocidade, 1 agulha, com corte automático de linha.\nVelocidade máxima de 5.000 pontos/min nas versões DB×1; 3.500 pontos/min nas versões pesadas DP×5/CHZ.\nLevantamento automático do calcador opcional; o sufixo -4 está associado a essa opção.",
+  "tune": "Parâmetros do utilizador: premir a tecla P demoradamente (3 segundos) ao ligar a máquina; parâmetros técnicos: ligar a máquina com a tecla P premida (confirmar a sequência no painel).\nP01 velocidade máxima de costura: gama 200 a 5.000 rpm, padrão 4.000.\nP02 curva de velocidade do pedal: 10 a 100%, padrão 80 (valor maior = resposta mais rápida).\nP03 posição de paragem da agulha: UP (cima) / DN (baixo), padrão DN.\nVelocidades de remate inicial (P04), final (P05) e contínuo (P06): gama 200 a 3.200 rpm, padrão 1.800 rpm nas três.\nInício lento: P14 liga/desliga (padrão OFF); P07 velocidade 200 a 1.500 rpm, padrão 400; P08 número de pontos 0 a 99, padrão 2 (1 unidade = meio ponto).\nP09 velocidade de costura fixa/automática: 200 a 4.000 rpm, padrão 3.500.\nModos de remate: P12 inicial, P20 final e P28 contínuo em A (automático ao toque no pedal, padrão) ou M (controlado pelo pedal); P11 modo do remate manual J (padrão) ou B.\nP38 função de corte de linha: ON/OFF, padrão ON. P48 velocidade de posicionamento: 100 a 500 rpm, padrão 210; P49 velocidade de corte: 100 a 500 rpm, padrão 250.\nNão alterar P92 (ângulo inicial do codificador, gama 0 a 359, padrão 57): é afinação de fábrica e alterá-lo pode danificar caixa/motor. Afinação mecânica por confirmar: não foi encontrado manual mecânico da A2S.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de operação (ZH/EN)",
+    "url": "https://gavicoser.com/wp-content/uploads/2025/02/A2B_compressed.pdf"
+   }
+  ],
+  "id": "s-a2b",
+  "model": "Jack A2B",
+  "needle": "DB×1 n.º 9 a 18 (n.º 14 de origem)\nFicha A2B-C: DB×1 n.º 11 a 18\nVersões pesadas: DP×5 n.º 20 a 23 (n.º 21 de origem)",
+  "notes": "Ponto corrido direct-drive com corta-linhas automático acionado pelo calcanhar do pedal e alavanca manual de remate.\nVelocidade divergente conforme a fonte: o manual indica máximo de 4.000 rpm (3.500 na versão pesada); a ficha da A2B-C indica 5.000 pontos/min — provavelmente gerações/subversões diferentes.",
+  "tune": "Encher o cárter com óleo de máquina de costura (óleo branco n.º 10) até à marca HIGH antes de trabalhar.\nPrimeira utilização ou após paragem longa: rodagem a 1.800 a 2.200 pontos/min durante cerca de 10 minutos.\nTensão superior: porca de tensão no sentido horário aumenta, ao contrário diminui.\nTensão da canela: parafuso da caixa da canela no sentido horário aumenta.\nAltura do calcador no manual: 9 mm standard, 12 mm máximo com levantamento automático; a ficha A2B-C indica 5 a 13 mm — confirmar a subversão.\nSincronização gancho/agulha: valores por confirmar no PDF do manual.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual mecânico (IT)",
+    "url": "https://cdn.accentuate.io/7601205215446/1694083791789/A4F-Manuale-meccanico-ITA(1).pdf?v=1694083791789"
+   },
+   {
+    "kind": "manual",
+    "label": "Manual da caixa de controlo ZB-A4F (EN)",
+    "url": "https://charkhmarkazi.com/wp-content/uploads/2024/06/zba4f_Compressed.pdf"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo (EN)",
+    "url": "https://govic-company.hr/wp-content/uploads/2023/11/JACK-A4F-ENG_1.pdf"
+   }
+  ],
+  "id": "s-a4f",
+  "model": "Jack A4F",
+  "needle": "DB×1 n.º 11 a 18\nA4F-DH (pesada): DP×5 n.º 18 a 21",
+  "notes": "Ponto corrido computorizado de 1 agulha, com remate silencioso por motor passo a passo e pontas de linha curtas.\nVelocidade máxima de 5.000 pontos/min nas versões A4F-D e A4F-DH-M; 3.500 pontos/min na A4F-DH pesada.\nComprimento do ponto por motor passo a passo com precisão de 0,1 mm; altura do calcador ajustável no painel.",
+  "tune": "Antes de trabalhar: óleo na máquina e volante a rodar no sentido contrário aos ponteiros do relógio, visto de lado.\nÓleo New Defrix No.10 até à marca HIGH; atestar abaixo da marca LOW e confirmar salpicos na janelinha. Primeira utilização ou após paragem longa: rodar a 2.500 a 3.000 rpm durante cerca de 10 minutos; trocar o óleo ao fim de 1 mês e depois de 6 em 6 meses.\nCalcador pela joelheira: levantamento normal 10 mm, até 13 mm no parafuso; acima de 10 mm confirmar que a parte baixa da barra da agulha não bate no calcador.\nSincronização agulha-gancho: barra no ponto morto inferior, desapertar os 3 parafusos do gancho deixando-os com atrito, rodar o volante no sentido contrário aos ponteiros 1,8 a 2 mm (com calibre) e apertar.\nAltura da barra: com a barra a subir, a ponta do gancho fica 1 a 1,5 mm acima do olho da agulha; regula-se no parafuso atrás da tampa preta do lado esquerdo da cobertura da barra.\nFolga agulha-gancho de 0,05 mm, avançando ou recuando o gancho com os 3 parafusos desapertados mas com atrito.\nFolga a menos desgasta a ponta do gancho; folga a mais faz saltar pontos. Gancho e agulha de substituição do mesmo tipo/original, senão refasar.\nTensão da linha da agulha na porca e da bobina no parafuso da caixa: apertar aumenta, desapertar diminui.\nPedal: pressão da frente pela mola (esquerda menos, direita mais), de trás no parafuso (para dentro mais, para fora menos), curso maior com o batente no furo da direita; tirante perpendicular ao pedal e inclinação pelo comprimento do tirante.\nMola do grupo de tensão: pressão sobe rodando o grupo no sentido dos ponteiros do relógio e desce ao contrário, depois de o retirar desapertando os parafusos de fixação.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de operação (PT) — Scribd",
+    "url": "https://pt.scribd.com/document/548458368/JK-A4E-Welttec-Portugues"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo (EN)",
+    "url": "https://francegeneralmachinesacoudre.fr/img/cms/SWI%20SAW%202022/MACHINE%20A%20COUDRE/FICHES%20TECHNIQUES/JACK%20A4E%20BY%20FGMC-PRO.pdf"
+   }
+  ],
+  "id": "s-a4e",
+  "model": "Jack A4E",
+  "needle": "DB×1 n.º 11 a 18\nA4E-H (pesada): DP×5 n.º 18 a 21",
+  "notes": "Ponto corrido computorizado de grande área de trabalho (305×130 mm), 1 agulha, com remate automático e corta-linhas curto de cerca de 3,5 mm.\nVelocidade divergente conforme a fonte: o catálogo Jack de 2020 indica 5.500 pontos/min na versão base; fichas de distribuidor e o limite P01 do manual indicam 5.000 — confirmar geração/caixa. A4E-H pesada: 3.500 pontos/min.\nPonto eletrónico com precisão de 0,1 mm; levantamento do calcador de 5 a 13 mm.",
+  "tune": "Parâmetros do utilizador: premir P demoradamente, mudar de item com < >, alterar com +/− e gravar com P; técnicos: ligar com P premida (painel mostra P92).\nP01 velocidade máxima de costura: gama 100 a 5.000 rpm, padrão 4.000; no ecrã principal +/− sobem/descem a velocidade de 50 em 50 rpm e o ponto de 0,1 em 0,1 mm.\nP02 curva de velocidade do pedal: 10 a 100, padrão 80 (maior = resposta mais rápida). P03 paragem da agulha: UP (cima) / DN (baixo), padrão DN.\nVelocidades de remate inicial (P04), final (P05) e W (P06): gama 200 a 3.200 rpm, padrão 1.800 rpm nas três.\nInício lento: P14 liga/desliga (padrão OFF); P07 velocidade 200 a 1.500 rpm, padrão 400; P08 número de pontos lentos 1 a 15, padrão 2.\nCalibrar a paragem da agulha em cima: nos parâmetros técnicos ir a P72, rodar o volante à mão até à posição de cima e gravar com P; a posição de baixo é calculada automaticamente.\nCorreção do ponto zero do motor de passo (P129): testar em folha A4 a 4.000 rpm e ajustar até a agulha furar mais de 10 pontos no mesmo sítio; valor típico entre −50 e −80.\nCompensação do comprimento do ponto (P197 e P198, remate): pôr o ponto a 5 mm, coser em papel A4 a 200 rpm e ajustar para 4,9 a 5,1 mm (1 unidade ≈ 0,05 mm); no remate, manter o botão de remate premido até sobrepor mais de 11 pontos.\nNão alterar P92 (ângulo elétrico do motor, padrão 430): é afinação de fábrica e alterá-lo pode danificar caixa/motor. Afinação mecânica por confirmar: não foi encontrado manual mecânico da A4E.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de operação eletrónico (EN)",
+    "url": "https://www.candcenterprise.com/wp-content/uploads/2024/01/A5E-W-Electronic-Control-Manual.pdf"
+   }
+  ],
+  "id": "s-a5e",
+  "model": "Jack A5E",
+  "needle": "DB×1 n.º 11 a 18",
+  "notes": "Ponto corrido computorizado de grande área de trabalho, 1 agulha, com adaptação do ponto a tecidos leves ou pesados.\nVelocidade máxima de 5.000 pontos/min; o parâmetro eletrónico de velocidade tem gama de 200 a 5.000, com 4.000 por defeito.\nO manual eletrónico ligado pode corresponder à variante W/caixa AHE70; confirmar a caixa da máquina.",
+  "tune": "Velocidade máxima no parâmetro P01, sem ultrapassar o máximo da subversão.\nComprimento do ponto no painel em passos de 0,1 mm.\nCalibração do zero do motor passo a passo: P81, com papel A4 e teste à velocidade indicada, até mais de 10 pontos no mesmo sítio.\nCompensação em avanço: P82, ponto a 5 mm e teste lento, procurando 4,9 a 5,1 mm.\nCompensação em remate/recuo: P83, verificando a sobreposição do remate em mais de 11 pontos.\nParagem da agulha e altura do calcador por painel/parâmetros.\nTensão mecânica, altura da barra, sincronização do gancho e lubrificação: por confirmar no manual mecânico.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual da caixa de controlo (EN)",
+    "url": "https://www.candcenterprise.com/wp-content/uploads/2024/01/A5E-A-Electronic-Control-Manual.pdf"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo (EN)",
+    "url": "https://www.college-sewing.co.uk/amfile/file/download/file/6946/product/286915/"
+   }
+  ],
+  "id": "s-a5e-a",
+  "model": "Jack A5E-A",
+  "needle": "DB×1 n.º 11 a 18\nVariantes -7/H-7: confirmar a agulha no catálogo (lista DP×5 n.º 18 a 21 numa das variantes)",
+  "notes": "Ponto corrido computorizado com sistema adaptativo AMH, que adapta a alimentação ao tecido.\nVelocidade máxima de 5.000 pontos/min na versão base; 3.500 pontos/min nas variantes -7/H-7.\nÁrea de trabalho de 305×130 mm, calcador digital de 1 a 13 mm e corta-linhas automático.",
+  "tune": "Afinação por confirmar: ainda não foi encontrado manual de ajuste mecânico deste modelo; os documentos ligados são o catálogo e o manual da caixa de controlo.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de operação (EN)",
+    "url": "https://charkhmarkazi.com/wp-content/uploads/2024/06/a7_Compressed.pdf"
+   },
+   {
+    "kind": "manual",
+    "label": "Manual de instruções (PL)",
+    "url": "https://jackeurope.com/instrukcje/instrukcja-jack-A7.pdf"
+   },
+   {
+    "kind": "pecas",
+    "label": "Lista de peças (ZH/EN)",
+    "url": "https://www.supsew.com/download/Jack/Jack%20A7%20-%20Parts%20Book.pdf"
+   }
+  ],
+  "id": "s-a7",
+  "model": "Jack A7",
+  "needle": "DB×1 n.º 11 a 18 (A7-D e A7-D-7)\nA7-DH (pesada): DP×5 n.º 18 a 21",
+  "notes": "Ponto corrido computorizado com movimento digital do arrasto, deteção de espessura, guia por voz e cárter selado.\nVelocidade máxima de 4.000 rpm na A7-D; 3.500 rpm nas variantes A7-D-7 e A7-DH pesada. Não usar os 5.000 rpm de anúncios genéricos.\nLevantamento do calcador: manual 5 mm, automático 9 mm, joelho 13 mm segundo a tabela detalhada.",
+  "tune": "Ponto no painel com +/−, 0,1 mm de cada vez; no ecrã principal +/− sobem/descem a velocidade de 50 em 50 rpm. P01 velocidade livre: 200 a 5.000 rpm, padrão 3.800; P68 limite máximo (200 a 5.000, padrão 3.800).\nP03 posição de paragem da agulha: 1 = cima (padrão), 0 = baixo.\nVelocidades de remate inicial (P04), final (P05) e contínuo/W (P06): gama 200 a 3.000 rpm, padrão 1.800 rpm nas três.\nInício lento: P09 liga/desliga (padrão desligado); P10 número de pontos 1 a 9, padrão 2; P11 velocidade 100 a 800 rpm, padrão 400.\nTrajetória de alimentação (tecla própria, alterna 1 a 4): 1 padrão/anti-deslizamento, 2 reduz enrugamento, 3 reduz quebra de agulha/linha, 4 material grosso, melhor arrasto.\nCalibrar a paragem da agulha em cima: entrar no modo monitor (interface 024), rodar o volante até à posição de cima pretendida e pôr a zero; a posição de baixo é calculada automaticamente.\nCalibração do zero do motor de passo (P123): pôr o ponto a 5 mm, entrar nos parâmetros do utilizador em P123 e testar em papel A4 até os pontos contínuos ficarem com o mesmo comprimento (a velocidade baixa sozinha para 200 rpm).\nCompensação do comprimento do ponto por trajetória: ponto a 5 mm, papel A4, ajustar P112/P114/P116/P118 (trajetórias 1 a 4, frente) para 4,9 a 5,1 mm e P113/P115/P117/P119 (remate) até sobrepor mais de 11 pontos (velocidade baixa sozinha para 200 rpm).\nDeteção de espessura: toque curto liga/desliga; premir demoradamente para calibrar — H01 material fino e H02 material grosso, com a parte fina/grossa do tecido sob o calcador e a agulha na posição de paragem, premir P demoradamente até aparecer OK.\nRepor definições de fábrica: premir a tecla de reposição durante 5 segundos. Afinação mecânica por confirmar: não foi encontrado manual mecânico da A7.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual da série H2 (ZH/EN) — ManualsLib",
+    "url": "https://www.manualslib.com/manual/2566127/Jack-H2-Series.html"
+   },
+   {
+    "kind": "pecas",
+    "label": "Lista de peças (ZH/EN)",
+    "url": "https://www.supsew.com/download/Jack/Jack%20H2%20-%20Parts%20Book.pdf"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo (EN)",
+    "url": "https://files.alborj.com/catalogues/jack/jack-h2-catalogue.pdf"
+   }
+  ],
+  "id": "s-h2",
+  "model": "Jack H2",
+  "needle": "DP×17 n.º 20 a 23\nH2-A-CZ-12: DP×17 n.º 22",
+  "notes": "Ponto corrido pesado de 1 agulha com duplo arraste superior e inferior (dentes inferiores + calcador alternado), não triplo arraste. Motor direto de 750 W.\nVelocidade máxima de 2.200 pontos/min; ponto até 8 mm, ou 12 mm na versão CZ-12.\nPara couro, lona, ganga, almofadas, malas e têxteis-lar. Eixo de elevação do calcador selado com massa sólida.",
+  "tune": "Lubrificação: óleo do depósito entre as marcas mínima e máxima; óleo n.º 18 para alta velocidade; ajustar a quantidade de óleo ao gancho.\nMáquina nova ou parada há muito tempo: lubrificar os pontos indicados e fazer um período inicial a baixa velocidade observando a circulação do óleo, subindo gradualmente.\nAgulha DP×17/135×17 adequada ao material e à linha; fina demais em material espesso parte e falha pontos, grossa demais danifica o material.\nTensões: primeiro a inferior na caixa da bobina, depois equilibrar a superior até o entrelaçamento ficar dentro do material; curso da mola tira-linhas de cerca de 5 a 8 mm.\nAltura da barra da agulha: no ponto morto inferior, centro do olho da agulha alinhado com a superfície interior de referência do gancho rotativo (ver diagrama do manual).\nSincronização: após o ponto morto inferior, quando a agulha sobe 2,5 mm, a ponta do gancho cruza o centro da agulha e fica cerca de 1,2 mm acima do olho; folga lateral de cerca de 0,05 mm.\nDentes 0,8 a 1,2 mm acima da chapa; ajuste alternado típico de cerca de 5,5 mm (calcador de arraste) e 3,5 mm (calcador pequeno), com cerca de 1,5 mm de folga entre ambos.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de operação H5/H5K (PT)",
+    "url": "https://www.welttec.com.br/manual/M_O__COSTURA_RETA_ELETRONICA___JK-H5K.pdf"
+   },
+   {
+    "kind": "pecas",
+    "label": "Lista de peças (ZH/EN)",
+    "url": "https://www.supsew.com/download/Jack/Jack%20H5%20-%20Parts%20Book.pdf"
+   }
+  ],
+  "id": "s-h5",
+  "model": "Jack H5",
+  "needle": "DP×17 n.º 20 a 23\nH5-A: agulha por confirmar",
+  "notes": "Ponto corrido pesado computorizado de 1 agulha com duplo arraste superior e inferior, não triplo arraste. Motor direto de 750 W.\nVelocidade máxima de 2.000 pontos/min nas versões clássicas H5-CZ; a H5-A mais recente é indicada a 2.200 pontos/min. No manual ligado, as especificações dizem 2.200 rpm mas o P01 limita a 2.000 rpm — registar ambos.\nPonto até 8 mm; elevação do calcador de 7,5 a 16 mm; depósito de óleo selado.",
+  "tune": "Óleo no gancho: com a cabeça descida, apertar/afrouxar o parafuso de regulação para aumentar/diminuir a quantidade de óleo no gancho.\nBomba de óleo: normalmente não se regula; a baixa velocidade, se o visor não mostrar salpicos de óleo, fechar a abertura.\nPressão do calcador: soltar a porca de segurança (A), regular no parafuso conforme a espessura (mais pressão para materiais pesados) e reapertar; usar a pressão mais baixa que ainda alimente bem.\nErro de comprimento de ponto: soltar o parafuso (A) e rodar o came (B) — no sentido horário aumenta o ponto para a frente e diminui em reverso; no anti-horário é o contrário.\nDiscos de tensão: devem abrir ao levantar o calcador; para atrasar/adiantar a abertura, mover o came de libertação para a direita/esquerda (tirar a tampa frontal e o tampão de borracha e soltar o parafuso da alavanca da joelheira).\nAlimentação superior: aumentar a cota L aumenta o avanço da camada superior; reduzir L diminui-o.\nElevação alternada: referência geral calcador móvel 5,5 mm e elevação da prensa 3,5 mm; regular soltando o parafuso A e rodando a manivela frontal para cima (aumenta) ou para baixo (reduz).\nFolga entre prensa e calcador móvel: manter cerca de 1,5 mm para não baterem um no outro.\nFacas de corte do fio: contra-faca a 5 mm e faca móvel a 7,5 mm do centro da agulha, 0,3 mm entre elas; na posição mais afastada, folga de 1,5 a 2,0 mm para a contra-faca; eletroíman de corte com curso padrão de 6,0 mm.\nParâmetros/erros: P01 velocidade máxima padrão 2.000 rpm (gama 200 a 2.000); Err-01 = sobrecorrente (motor bloqueado/costura demasiado pesada), A-UP = interruptor de segurança (repor a cabeça na posição normal).",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de operação (PT)",
+    "url": "https://www.welttec.com.br/manual/M_O__COSTURA_RETA_ELETRONICA___JK-H6.pdf"
+   },
+   {
+    "kind": "pecas",
+    "label": "Lista de peças (ZH)",
+    "url": "https://www.jacksew.com/content/docs/jack/JK-H6/Jack%20H6%20Parts%20Book.pdf"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo (EN)",
+    "url": "https://docs.jpujol.com/img-prod/PDF_WEB/JK-H6.pdf"
+   }
+  ],
+  "id": "s-h6",
+  "model": "Jack H6",
+  "needle": "DP×17 n.º 20 a 23\nH6-CZA (material leve): DP×17 n.º 18\nH6-CZST (luvas): DP×17 n.º 14",
+  "notes": "Ponto corrido pesado digital de 1 agulha com duplo arraste superior e inferior, não triplo arraste. Motor direto de 750 W.\nVelocidade divergente conforme a fonte: o catálogo indica 2.200 pontos/min; o manual de operação indica máximo de 2.000 rpm — registar ambos.\nPonto até 10 mm por motor passo a passo, com ajuste digital de 0,1 mm; elevação do calcador de 7,5 a 16 mm.",
+  "tune": "Óleo no gancho e na bomba: com a cabeça descida, apertar/afrouxar o parafuso de regulação para aumentar/diminuir o óleo no gancho; a bomba normalmente não se regula — a baixa velocidade, sem salpicos no visor, fechar a abertura.\nPressão do calcador: soltar a contraporca (A), regular no parafuso de borboleta conforme a espessura do material e reapertar; pressão o mais baixa possível desde que alimente bem.\nErro de comprimento de ponto (eletrónico): no modo de parâmetros, ajustar a compensação e a posição do pino zero no parâmetro P133, gravar com P (ecrã mostra ok) e confirmar cosendo vários pontos até a agulha cair sempre no mesmo furo.\nDiscos de tensão: devem separar-se ao levantar o calcador; mover o came de libertação para a direita atrasa a abertura, para a esquerda adianta-a (tirar a tampa frontal e o tampão de borracha e soltar o parafuso da alavanca da joelheira).\nAlimentação superior: aumentar a cota L aumenta o avanço superior; reduzir L diminui-o.\nElevação alternada: calcador móvel 5,5 mm e elevação 3,5 mm; regular soltando o parafuso A e rodando a manivela frontal do calcador para cima (aumenta) ou para baixo (reduz).\nFolga entre calcador móvel e calcador de pressão: manter cerca de 1,5 mm para não baterem durante a costura.\nFacas de corte do fio: faca móvel a 7,5 mm e contra-faca a 5 mm do centro da agulha, 0,3 mm entre contra-faca e faca móvel; na posição mais afastada, folga de 1,5 a 2,0 mm para a contra-faca.\nEletroíman de corte: curso padrão de 6,0 mm; folga de 1 mm na instalação e 0,5 mm entre as manivelas do came em funcionamento; se cortar mal (fio grosso), aumentar a pressão de corte no parafuso de regulação.\nAntes de coser: limpar a massa antiferrugem, rodar o volante à mão e confirmar que não há obstruções, colisões nem ruído irregular.",
+  "type": "Ponto corrido"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "pecas",
+    "label": "Lista de peças (ZH/EN)",
+    "url": "https://www.supsew.com/download/Jack/Jack%20E4S%20-%20Parts%20Book.pdf"
+   }
+  ],
+  "id": "s-e4s",
+  "model": "Jack E4S",
+  "needle": "DC×27 n.º 11 (versões correntes 2/3/4/6 fios)\nDC×27 n.º 9 (versão estreita de 3 fios)\nDC×27 n.º 14 (5 fios e especiais)\nDC×27 n.º 19 (denim/extra-pesado)",
+  "notes": "Corta-e-cose com motor direto e seletor A/M/H que adapta o transporte a materiais leves, médios e pesados.\nConfigurações de 2 a 6 fios, com 1 a 3 agulhas; versão corrente E4S-4-M03/333: 2 agulhas/4 fios.\nVelocidade máxima de 5.500 pontos/min (corrigido: os 6.500 rpm indicados antes não estão confirmados).",
+  "tune": "Afinação por confirmar: ainda não foi encontrado manual de instruções/ajuste específico da E4S (só a lista de peças ligada abaixo).",
+  "type": "Corta-e-cose"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual do utilizador (ZH/EN)",
+    "url": "https://jackeurope.com/download/manual-JACK-C2.pdf"
+   }
+  ],
+  "id": "s-c2",
+  "model": "Jack C2",
+  "needle": "DC×27 n.º 11 (versões correntes 3/4 fios)\nDC×27 n.º 14 (5 fios e 6 fios correntes)\nDC×27 n.º 19 (C2-5-M04/435 pesada)",
+  "notes": "Corta-e-cose automática com corte automático da corrente, posicionamento da agulha, motor direto e luz LED.\nConfigurações de 3 a 6 fios, com 1 a 3 agulhas.\nVelocidade máxima de 6.000 pontos/min em todas as subversões listadas.",
+  "tune": "Óleo: nível entre as marcas H e L do indicador; atestar quando chegar ao L ou abaixo dele.\nLubrificação manual: 2 a 3 gotas de óleo à mão na primeira utilização ou após paragem prolongada.\nDispositivo HR: manter atestado com óleo de silicone antes de o nível baixar muito, para evitar ruturas do fio da agulha e danos no tecido.\nPressão do calcador: soltar a porca 1 e regular na porca 2; o mais leve possível, mas suficiente para formar bem o ponto.\nDiferencial: soltar a porca 1 e regular a relação de alimentação diferencial na porca 2.\nComprimento do ponto: com o botão premido, rodar o volante até o botão afundar mais e alinhar o valor pretendido com a marca; regular o ponto só depois de regular o diferencial.\nTensão dos fios: botão 1 = fio da agulha, botão 2 = looper superior, botão 3 = looper inferior.\nAgulha: padrão Organ DC×27 (série 5200H/3200H: Organ DC×5); chanfro virado para trás, inserida até ao fundo e bem apertada.\nManutenção: trocar o óleo 1 mês após a primeira utilização e depois de 6 em 6 meses; verificar/trocar o filtro de óleo de 6 em 6 meses; limpar sobretudo as ranhuras da chapa da agulha e a zona dos impelentes.",
+  "type": "Corta-e-cose"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de formação/serviço (EN) — Scribd",
+    "url": "https://www.scribd.com/document/577601401/c4"
+   }
+  ],
+  "id": "s-c4",
+  "model": "Jack C4",
+  "needle": "DC×27 n.º 11 (versões correntes 3/4/6 fios)\nDC×27 n.º 9 (versão estreita/perolada de 3 fios)\nDC×27 n.º 14 (bolso e 5 fios)\nDC×27 n.º 19 (C4-5-A04/435 superpesada)",
+  "notes": "Corta-e-cose automática de alta velocidade com sensores, corte por sucção e modos manual/semi-automático/automático.\nConfigurações de 3 a 6 fios, com 1 a 3 agulhas, incluindo versão especial de bolso de 4 fios.\nVelocidade máxima de 7.000 pontos/min (parâmetro ajustável de 500 a 7.000 rpm).",
+  "tune": "Barra da agulha no ponto mais alto: distância agulha-chapa de cerca de 10,5 mm (4 fios) e 11,5 mm (5 fios); apertar o parafuso da barra.\nPonto mais baixo da barra: ponta do looper inferior a 3 a 3,5 mm da agulha esquerda, folga lateral de 0,03 a 0,05 mm.\nRecolha do fio pelo looper: ponta cerca de 1 a 1,5 mm acima do olho da agulha no momento indicado no manual.\nVersões de 5 fios: looper da corrente a 1,5 a 1,7 mm do centro da agulha correspondente, sem tocar.\nPonto mais alto do looper superior: ponta ao olho da agulha esquerda de 5,4 a 5,7 mm (4 fios) e 4,5 a 5 mm (5 fios).\nConvergência dos loopers superior/inferior: folgas de cerca de 0,2 mm e 0,5 mm conforme o ponto de medição.\nProtetores da agulha: traseiro toca sem empurrar; dianteiro com 0,2 a 0,5 mm de folga.\nDentes cerca de 0,8 a 1 mm acima da chapa no ponto indicado; altura do calcador de 5 a 7 mm conforme o material.\nFacas superior/inferior e de corte do fio: cruzamento/mordida de cerca de 0,5 a 1 mm. Tensão dos fios: procedimento por confirmar no manual.",
+  "type": "Corta-e-cose"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de utilização e parâmetros (IT)",
+    "url": "https://manuals.plus/m/9b24475a74a0fe2d5ba0acfbf36dd3882886bdeb9590b61d93d67afb2be6139a.pdf"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo (IT)",
+    "url": "https://www.fuse.it/upload/customers/000061/depliant/RX327H/C5S%20ITA.pdf"
+   }
+  ],
+  "id": "s-c5s",
+  "model": "Jack C5S",
+  "needle": "DC×27 n.º 11 (versões correntes 3/4/6 fios)\nDC×27 n.º 9 (3 fios frollino/estreita)\nDC×27 n.º 14 (bordar, não tecido e 5 fios correntes)\nDC×27 n.º 19 (5/6 fios extra-pesadas/jeans)",
+  "notes": "Corta-e-cose pneumática automática com fotocélulas, seletor de material leve/médio/pesado e corte curto à frente e atrás; aspiração conforme a versão.\nConfigurações de 4 a 6 fios encontradas (2 a 3 agulhas); versões pneumáticas podem exigir ar comprimido — confirmar por subversão.\nVelocidade máxima de 7.000 pontos/min em todas as 15 subversões do folheto, incluindo as pesadas/jeans.",
+  "tune": "Afinação por confirmar: o manual ligado cobre utilização, modos, parâmetros e alarmes, mas não a sincronização mecânica (barra, loopers, facas).",
+  "type": "Corta-e-cose"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "manual",
+    "label": "Manual de operação e ajuste (PT)",
+    "url": "https://www.welttec.com.br/manual/M_O__COSTURA_OVERLOCK_ELETRONICA___JK-C6.pdf"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo (EN)",
+    "url": "https://francegeneralmachinesacoudre.fr/img/cms/SWI%20SAW%202022/MACHINE%20A%20COUDRE/FICHES%20TECHNIQUES/JACK%20C6%20BY%20FGMC-PRO.pdf"
+   }
+  ],
+  "id": "s-c6",
+  "model": "Jack C6",
+  "needle": "DC×27 n.º 11 (versões correntes 3/4/6 fios)\nDC×27 n.º 9 (versão estreita de 3 fios)\nDC×27 n.º 14 (bolso, não tecido e 5 fios)\nDC×27 n.º 19 (5/6 fios extremas/denim)",
+  "notes": "Corta-e-cose computorizada com adaptação automática à espessura e modos leve/médio/pesado e automático.\nConfigurações de 3 a 6 fios, com 1 a 3 agulhas; espaço de alimentação aumentado para várias camadas de denim.\nVelocidade máxima de 7.000 pontos/min nas subversões listadas.",
+  "tune": "Pressão da prensa/calcador: soltar a porca de regulação 1 e rodar a porca 2; o mais leve possível, mas suficiente para formar bem os pontos.\nDiferencial: soltar a porca 1 e regular a relação de alimentação diferencial na porca 2 (esticar/encolher conforme o material).\nComprimento do ponto: com o botão premido, rodar o volante até o botão afundar mais e alinhar o tamanho pretendido com a marca.\nTensão dos fios: botão 1 = fio da agulha, botão 2 = looper superior, botão 3 = looper inferior.\nCâmara (came): antes de ligar a máquina, confirmar que a seta da câmara aponta para cima, como sai de fábrica.\nDispositivo HR: atestar com óleo de silicone antes de o nível baixar muito, para evitar ruturas do fio da agulha e danos no tecido.\nÓleo: nível entre as marcas H e L; atestar ao chegar ao L ou abaixo; 2 a 3 gotas à mão na primeira utilização ou após paragem prolongada.\nAgulha: padrão Organ DC×27 (série 5200H/3200H: Organ DC×5, segundo o manual); chanfro para trás, inserida até à profundidade certa e bem presa.\nManutenção: verificar/trocar o filtro de óleo de 6 em 6 meses; trocar o óleo 1 mês após a primeira utilização e depois de 6 em 6 meses; limpar as ranhuras da chapa da agulha e as fileiras de alimentação.\nAjustes finos por subclasse nas tabelas do manual (3/4 e 5/6 fios): altura da agulha 10,5 na maioria (11,5/11,9 em subclasses), distância looper superior-agulha 3,8 (4,2 nas 435), looper inferior-agulha 4,4 a 4,7 (5,4 a 5,7 nas 4/6 fios correntes), impelente 1,35 e auxiliar 0,3 a 0,5 — confirmar a linha da subclasse na tabela.",
+  "type": "Corta-e-cose"
+ },
+ {
+  "brand": "jack",
+  "docs": [
+   {
+    "kind": "pecas",
+    "label": "Lista de peças (ZH)",
+    "url": "https://fuse2.blusys.it/upload/customers/000061/ricambi/RC1101374/C7%20spare%20parts.pdf"
+   },
+   {
+    "kind": "catalogo",
+    "label": "Catálogo C7 Urus (EN)",
+    "url": "https://files.alborj.com/catalogues/jack/jack-c7-urus-catalogue.pdf"
+   }
+  ],
+  "id": "s-c7",
+  "model": "Jack C7",
+  "needle": "DC×27 n.º 11 (versões correntes 3/4/6 fios)\nDC×27 n.º 14 (5 fios correntes e C7-6-53/233)\nDC×27 n.º 19 (versões denim/pesadas M04/435)",
+  "notes": "Corta-e-cose automática C7 Urus com transporte assistido por deteção de espessura e modos manual/semi-automático/automático. Não confundir com a geração C7-URUS2/C7-A.\nConfigurações de 3 a 6 fios, com 1 a 3 agulhas; versão corrente C7-4-M03/333: 2 agulhas/4 fios.\nVelocidade máxima de 7.000 pontos/min nas versões correntes; 6.000 pontos/min nas versões denim/pesadas M04/435.",
+  "tune": "Afinação por confirmar: ainda não foi encontrado manual de instruções/ajuste da C7 Urus (só a lista de peças e o catálogo ligados abaixo).",
+  "type": "Corta-e-cose"
+ }
 ];
 async function init(){
  db=await open();machines=await all();
@@ -545,18 +907,36 @@ async function init(){
  }
  // fichas antigas (anteriores às marcas) passam para a Jack
  for(const m of machines)if(!m.brand){m.brand="jack";await put(m)}
- if((await kget("seedv"))!==3){
+ if((await kget("seedv"))!==4){
   const by=new Map(machines.map(m=>[m.id,m])),ex=by.get("ex1");
   if(ex&&!ex.pdf&&!ex.img)await del("ex1");
+  // fichas agrupadas antigas: só saem se estiverem intactas (sem foto, PDF, favorita nem afinação escrita)
+  const OLD={"s-f5-f6":["","Modelos mecânicos de entrada com motor direct-drive integrado e controlo de velocidade."],
+   "s-a2s-a2b":["","Máquinas eletrónicas básicas com corte de linha automático."],
+   "s-a4f-a4e":["A4F: DB×1, nº 11 a 18","Modelos eletrónicos intermédios com corte de linha, retrocesso automático e cárter fechado.\nVelocidade de trabalho: 5.000 rpm.\nA4E: agulha por confirmar (a lâmina técnica é ambígua).\nFonte: Welttec (lâmina técnica). Confirmar no manual."],
+   "s-h2-h5-h6":["H5: DP×17, nº 20 a 23","Modelos de duplo/triplo arraste para materiais pesados (peles, estofos e lonas).\nVelocidade de trabalho (H5): 2.000 rpm.\nFonte: Welttec (lâmina técnica). Confirmar no manual."],
+   "s-c5s-c6":["","Modelos de alta velocidade com controlo digital da altura do calcador e sistema anti-quebra de agulhas."]};
+  for(const id in OLD){const m=by.get(id);if(!m)continue;
+   const intact=!m.img&&!m.pdf&&!m.fav&&!(m.tune||"").trim()
+    &&(!(m.needle||"").trim()||m.needle===OLD[id][0])
+    &&(!(m.notes||"").trim()||m.notes===OLD[id][1]||m.notes===OLD[id][1].split("\n")[0]);
+   if(intact)await del(id)}
   for(const sd of SEED){
    const m=by.get(sd.id);
-   if(!m){await put({...sd,brand:"jack"});continue}
-   let ch=false;
-   if(!m.needle&&sd.needle){m.needle=sd.needle;ch=true}
-   if(m.notes===sd.notes.split("\n")[0]&&sd.notes!==m.notes){m.notes=sd.notes;ch=true}
-   if(ch)await put(m);
+   if(!m){await put({...sd});continue}
+   // ficha já existente: documentos novos entram; textos só preenchem o que estiver vazio
+   // ou ainda for o texto antigo da app, para não substituir edições do utilizador
+   m.docs=sd.docs;
+   const OLDN=["DB×1, nº 11 a 18","DC×27, nº 9, 11, 14 ou 19 (conforme a versão)"];
+   if(!(m.needle||"").trim()||OLDN.includes(m.needle))m.needle=sd.needle;
+   if(!(m.tune||"").trim())m.tune=sd.tune;
+   const OLDT=["Máquinas eletrónicas com chip de inteligência artificial","Modelo topo de gama com transporte digital inteligente","Modelo mecânico de entrada com ajuste manual","Máquina eletrónica básica com levantamento de calcador automático","Modelo eletrónico com sensores automáticos","Série premium de alta velocidade"];
+   if(!(m.notes||"").trim()||((m.notes||"").length<230&&OLDT.some(t=>(m.notes||"").startsWith(t))))m.notes=sd.notes;
+   if(m.model.includes("/"))m.model=sd.model;
+   m.type=sd.type;
+   await put(m);
   }
-  await kset("seedv",3);await kset("seeded",1);
+  await kset("seedv",4);await kset("seeded",1);
  }
  machines=await all();
  applyTheme(HUB);render();setTab("hub");
